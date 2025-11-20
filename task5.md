@@ -164,7 +164,7 @@ POST /api/v1/notifications/
   variables: UserData,
   request_id: str
   priority: int
-  metadata: Optional[dict]
+  metadata: Optional[dict] [language,]
 }
 
 
