@@ -19,6 +19,8 @@ handler.setFormatter(formatter)
 if not logger.handlers: # Prevent adding handlers multiple times on reload
     logger.addHandler(handler)
 
+DLX_NAME = "email.dlx"
+DLQ = "email.queue.dead_letters"
 
 async def rabbit_mq_connect():
 	try:
@@ -37,7 +39,7 @@ async def setup_broker_and_queue(channel: Channel):
 
 		# A Queue meant for binding to the Email Exchange and buffering incoming message(s)
 		logger.info("[INFO]: Declaring a Queue")
-		email_queue = await channel.declare_queue(name="email.queue", durable=True)
+		email_queue = await channel.declare_queue(name="email.queue", durable=True, arguments={"x-dead-letter-exchange": DLX_NAME, "x-dead-letter-routing-key": "email.dlq.routing_key"})
 
 		# Binding of the Exhcnage to the Queue
 		logger.info("[INFO]: Bind queue to exchange")
@@ -48,3 +50,21 @@ async def setup_broker_and_queue(channel: Channel):
 
 	except Exception as e:
 		raise e
+
+
+"""
+Creates a dedicated Exchange and Queue, with the primary role of
+serving as the centeral exchange and queue for the dead letter queue paradigm or idea.
+"""
+
+async def setup_exchange_and_queue_dle(channel: Channel):
+	# A Dead Letter Queue function
+	logger.info("[INFO]: Declaring a Dead Letter Queue Exchange")
+	# Declare the Exchange
+	await channel.declare_exchange(name=DLX_NAME, type="fanout", durable=True)
+
+	# Declare the Queue
+	dlq = await channel.declare_queue(name=DLQ, durable=True)
+
+	# Bind the DLQ to the DLE
+	await dlq.bind(DLX_NAME, routing_key="email.dlq.routing_key")
